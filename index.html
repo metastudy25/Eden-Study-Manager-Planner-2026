@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EDEN_MAP - 관리자 플래너</title>
+  <style>
+    :root {
+      --primary: #1a237e;
+      --accent: #e65100;
+      --success: #2e7d32;
+      --border: #dee2e6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; background: #f5f7fa; display: flex; min-height: 100vh; }
+
+    /* ===== SIDEBAR ===== */
+    #sidebar {
+      width: 380px; min-width: 380px; background: white; border-right: 1px solid var(--border);
+      padding: 16px; overflow-y: auto; height: 100vh; position: sticky; top: 0;
+    }
+    #sidebar h2 { font-size: 20px; font-weight: 900; color: var(--primary); margin-bottom: 16px; letter-spacing: -0.5px; }
+    .section-title {
+      font-size: 13px; font-weight: 700; color: var(--primary); border-left: 4px solid var(--primary);
+      padding: 4px 10px; margin: 16px 0 10px; background: #f0f3ff;
+    }
+    label { display: block; font-size: 12px; color: #555; margin-bottom: 3px; font-weight: 500; }
+    input[type=text], input[type=date], input[type=number], select {
+      width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+      font-size: 13px; font-family: inherit; margin-bottom: 8px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 80px; gap: 8px; }
+    .row-inline { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .row-inline label { margin: 0; white-space: nowrap; }
+
+    /* Day rate grid */
+    .day-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 8px; }
+    .day-cell { text-align: center; }
+    .day-cell .day-label {
+      font-size: 11px; font-weight: 700; padding: 2px 0; border-radius: 4px 4px 0 0;
+      cursor: pointer; user-select: none;
+      background: #fff; color: #bbb; border: 1px solid var(--border); border-bottom: none;
+    }
+    .day-cell.active .day-label { background: var(--primary); color: white; border: none; }
+    .day-cell.active:first-child .day-label { background: #c62828; }
+    .day-cell.active:last-child .day-label { background: #1565c0; }
+    .day-cell input { padding: 5px 2px; text-align: center; border-radius: 0 0 4px 4px; margin: 0; }
+    .day-cell:not(.active) input { background: #f5f5f5; color: #ccc; }
+
+    /* Buttons */
+    .btn { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 8px; font-family: inherit; transition: filter 0.15s; }
+    .btn:hover { filter: brightness(0.92); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-accent { background: var(--accent); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-outline { background: white; color: var(--primary); border: 2px solid var(--primary); }
+
+    /* Subject list */
+    #subjectList { margin-top: 4px; }
+    .subject-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      background: #f8f9fa; border-radius: 8px; margin-bottom: 6px; border-left: 4px solid;
+    }
+    .subject-item-name { flex: 1; font-size: 13px; font-weight: 600; }
+    .subject-item-info { font-size: 11px; color: #666; }
+    .subject-item-del { background: none; border: none; color: #999; cursor: pointer; font-size: 18px; padding: 0 4px; }
+    .subject-item-del:hover { color: #c62828; }
+    .subject-item-edit { background: none; border: none; color: #999; cursor: pointer; font-size: 16px; padding: 0 4px; }
+    .subject-item-edit:hover { color: var(--primary); }
+    .subject-edit-form { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+    .subject-edit-form label { font-size: 11px; color: #555; font-weight: 600; display: block; margin-bottom: 3px; }
+    .subject-edit-form input, .subject-edit-form select { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 13px; font-family: inherit; margin-bottom: 6px; }
+    .edit-day-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 8px; }
+    .edit-day-cell { text-align: center; }
+    .edit-day-cell .dlbl { font-size: 10px; font-weight: 700; text-align: center; border-radius: 3px 3px 0 0; padding: 2px 0; cursor: pointer; user-select: none; background: #fff; color: #bbb; border: 1px solid var(--border); border-bottom: none; }
+    .edit-day-cell.active .dlbl { background: #e8eaf6; color: var(--primary); border: none; }
+    .edit-day-cell input { padding: 4px 2px; text-align: center; border-radius: 0 0 3px 3px; margin: 0; }
+    .edit-day-cell:not(.active) input { background: #f5f5f5; color: #ccc; }
+    .edit-btns { display: flex; gap: 6px; }
+    .edit-save-btn { flex: 1; background: var(--primary); color: white; border: none; border-radius: 6px; padding: 8px; cursor: pointer; font-weight: 700; font-size: 13px; font-family: inherit; }
+    .edit-cancel-btn { flex: 1; background: #f5f5f5; border: 1px solid var(--border); border-radius: 6px; padding: 8px; cursor: pointer; font-size: 13px; font-family: inherit; }
+
+    /* Share box */
+    #shareBox {
+      display: none; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 8px;
+      padding: 12px; margin-top: 8px;
+    }
+    #shareBox .share-url { font-size: 12px; word-break: break-all; color: #2e7d32; margin: 6px 0; }
+    .copy-btn { font-size: 12px; padding: 4px 10px; background: var(--success); color: white; border: none; border-radius: 4px; cursor: pointer; }
+
+    /* Monitor link */
+    .monitor-link {
+      display: block; text-align: center; padding: 8px; background: #fff3e0;
+      border: 1px solid #ffcc02; border-radius: 8px; color: var(--accent);
+      text-decoration: none; font-size: 13px; font-weight: 700; margin-bottom: 8px;
+    }
+
+    /* ===== CALENDAR PREVIEW ===== */
+    #preview { flex: 1; padding: 20px; overflow: auto; }
+    /* #calendarWrap은 다중 월 컨테이너 — .cal-page 에서 스타일 정의 */
+    .cal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; border-bottom: 2px solid #1a237e;
+    }
+    .cal-title { font-size: 18px; font-weight: 900; color: #1a237e; }
+    .cal-subtitle { font-size: 13px; color: #555; }
+    .cal-meta { font-size: 13px; }
+    .cal-meta span { font-weight: 700; background: #1a237e; color: white; padding: 3px 10px; border-radius: 4px; margin-left: 8px; }
+
+    /* Phase bars */
+    #phaseBars { display: flex; padding: 0; }
+    .phase-bar {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: white; padding: 5px 8px;
+      white-space: nowrap; overflow: hidden;
+    }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid #aaa; }
+    .cal-dow {
+      padding: 6px 4px; text-align: center; font-size: 12px; font-weight: 700;
+      background: #1a237e; color: white; border-right: 1px solid #5c6bc0;
+    }
+    .cal-dow:first-child { color: #ef9a9a; }
+    .cal-dow:last-child { color: #90caf9; }
+    .cal-cell {
+      border-right: 1px solid #ccc; border-bottom: 1px solid #ccc;
+      padding: 4px; min-height: 115px; vertical-align: top; position: relative;
+    }
+    .cal-cell.other-month { background: #fafafa; }
+    .cal-date { font-size: 12px; font-weight: 700; }
+    .cal-dday { font-size: 10px; color: #43a047; font-weight: 700; float: right; }
+    .cal-date.sun { color: #c62828; }
+    .cal-date.sat { color: #1565c0; }
+    .cal-items { margin-top: 3px; }
+    .cal-item { font-size: 7.5px; line-height: 1.5; color: #222; }
+
+    /* Multi-month pages */
+    #calendarWrap { width: 297mm; min-width: 297mm; margin: 0 auto; }
+    .cal-page { background: white; border: 1px solid #ccc; margin-bottom: 24px; font-family: 'Noto Sans KR', sans-serif; }
+    .phase-bar-wrap { display: flex; }
+
+    /* Print */
+    @media print {
+      #sidebar { display: none !important; }
+      #preview { padding: 0; }
+      body { background: white; }
+      .no-print { display: none !important; }
+      .cal-page { border: none; margin-bottom: 0; }
+      .cal-page-break { page-break-before: always; }
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.8); color: white; padding: 10px 20px;
+      border-radius: 20px; font-size: 14px; opacity: 0; transition: opacity 0.3s; z-index: 999;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<div id="sidebar">
+  <h2>🗓 EDEN_MAP 플래너 관리자</h2>
+
+  <a href="monitor.html" class="monitor-link" target="_blank">📊 학생 모니터링 대시보드 →</a>
+
+  <!-- Section 1 -->
+  <div class="section-title">1. 기간 및 공유 설정</div>
+  <label>관리 ID (그룹/학원 코드)</label>
+  <input type="text" id="adminId" placeholder="예: EDEN2026 (학생 공유시 필요)" />
+  <label>학생 ID (플래너 고유 코드)</label>
+  <input type="text" id="studentDocId" placeholder="예: S01_홍길동 (영문+숫자 권장)" />
+  <div class="row2">
+    <div><label>학습 시작일</label><input type="date" id="startDate" /></div>
+    <div><label>시험 날짜</label><input type="date" id="examDate" /></div>
+  </div>
+
+  <!-- Section 2 -->
+  <div class="section-title">2. 과제 및 학생 정보</div>
+  <div class="row2">
+    <div><label>좌석</label><input type="text" id="seat" placeholder="번호" /></div>
+    <div><label>학생명</label><input type="text" id="name" placeholder="이름" /></div>
+  </div>
+  <label>과목/교재명</label>
+  <input type="text" id="subjectName" placeholder="예: 국어_교과서" />
+  <div class="row3">
+    <div><label>시작</label><input type="number" id="startNo" value="1" min="1" /></div>
+    <div><label>끝</label><input type="number" id="endNo" value="30" min="1" /></div>
+    <div><label>단위</label>
+      <select id="unit"><option value="강">강</option><option value="p">p</option><option value="회">회</option></select>
+    </div>
+  </div>
+  <div class="row2">
+    <div><label>진도 시작일</label><input type="date" id="subStart" /></div>
+    <div>
+      <div class="row-inline" style="margin-top:4px">
+        <input type="checkbox" id="manualEnd" style="width:auto;margin:0" />
+        <label for="manualEnd">수동 종료</label>
+      </div>
+      <input type="date" id="subEnd" disabled />
+    </div>
+  </div>
+  <div class="row-inline">
+    <input type="checkbox" id="isSelf" style="width:auto;margin:0" />
+    <label for="isSelf">학생 자율 기입 모드 (넓은 빈칸)</label>
+  </div>
+
+  <label>학습 요일 (클릭 및 비중 0~5)</label>
+  <div class="day-grid">
+    <div class="day-cell active"><div class="day-label" onclick="toggleDayCell(this.parentElement)">일</div><input type="number" id="r0" value="1" min="0" max="5" /></div>
+    <div class="day-cell active"><div class="day-label" onclick="toggleDayCell(this.parentElement)">월</div><input type="number" id="r1" value="1" min="0" max="5" /></div>
+    <div class="day-cell active"><div class="day-label" onclick="toggleDayCell(this.parentElement)">화</div><input type="number" id="r2" value="1" min="0" max="5" /></div>
+    <div class="day-cell active"><div class="day-label" onclick="toggleDayCell(this.parentElement)">수</div><input type="number" id="r3" value="1" min="0" max="5" /></div>
+    <div class="day-cell active"><div class="day-label" onclick="toggleDayCell(this.parentElement)">목</div><input type="number" id="r4" value="1" min="0" max="5" /></div>
+    <div class="day-cell active"><div class="day-label" onclick="toggleDayCell(this.parentElement)">금</div><input type="number" id="r5" value="1" min="0" max="5" /></div>
+    <div class="day-cell active"><div class="day-label" onclick="toggleDayCell(this.parentElement)">토</div><input type="number" id="r6" value="2" min="0" max="5" /></div>
+  </div>
+
+  <button class="btn btn-primary" onclick="addSubject()">과목 플랜 추가</button>
+
+  <!-- Section 3: Subject list -->
+  <div class="section-title">3. 과목 리스트 (수정 가능)</div>
+  <div id="subjectList"></div>
+
+  <button class="btn btn-accent" onclick="savePlan()">💾 플랜 DB 저장 및 공유</button>
+
+  <div id="shareBox">
+    <strong style="font-size:13px">📤 학생 공유 링크</strong>
+    <div class="share-url" id="shareUrl">--</div>
+    <div style="display:flex;gap:8px">
+      <button class="copy-btn" onclick="copyUrl()">링크 복사</button>
+      <a id="shareAnchor" href="#" target="_blank" style="font-size:12px;color:#2e7d32;line-height:2">새 탭 열기</a>
+    </div>
+  </div>
+
+  <button class="btn btn-success" onclick="window.print()" style="margin-top:8px">🖨 A4 가로 인쇄하기</button>
+</div>
+
+<!-- ===== CALENDAR PREVIEW ===== -->
+<div id="preview">
+  <div id="calendarWrap"></div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+// ============================================================
+//  ★★★ FIREBASE 설정 ★★★
+//  Firebase Console > 프로젝트 설정 > 내 앱에서 복사하세요
+// ============================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyDY_LUPHpoVM0F12luHS3qofWQpg6rhXgI",
+  authDomain: "eden-planner-2601.firebaseapp.com",
+  projectId: "eden-planner-2601",
+  storageBucket: "eden-planner-2601.firebasestorage.app",
+  messagingSenderId: "533522124810",
+  appId: "1:533522124810:web:268216dd2a842312e80ff3",
+  measurementId: "G-4EX6DW1PRP"
+};
+// ============================================================
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+window.subjects = [];
+const COLORS = ['#1a237e','#b71c1c','#1b5e20','#e65100','#4a148c','#006064','#33691e','#880e4f'];
+
+// Init dates
+const today = new Date();
+const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+document.getElementById('startDate').value = fmt(today);
+document.getElementById('subStart').value = fmt(today);
+const exam = new Date(today); exam.setDate(exam.getDate() + 30);
+document.getElementById('examDate').value = fmt(exam);
+
+document.getElementById('manualEnd').addEventListener('change', e => {
+  document.getElementById('subEnd').disabled = !e.target.checked;
+});
+
+// ===== TOGGLE DAY CELL (요일 클릭: 흰색=0, 색상=숫자입력 가능) =====
+window.toggleDayCell = function(cell) {
+  const input = cell.querySelector('input');
+  if (cell.classList.contains('active')) {
+    cell.classList.remove('active');
+    input.value = 0;
+    input.disabled = true;
+  } else {
+    cell.classList.add('active');
+    if (!parseInt(input.value)) input.value = 1;
+    input.disabled = false;
+  }
+};
+
+// ===== ADD SUBJECT =====
+window.addSubject = function() {
+  const name = document.getElementById('subjectName').value.trim();
+  if (!name) { alert('과목명을 입력하세요'); return; }
+
+  const startNo = parseInt(document.getElementById('startNo').value);
+  const endNo = parseInt(document.getElementById('endNo').value);
+  const unit = document.getElementById('unit').value;
+  const subStart = document.getElementById('subStart').value;
+  const isSelf = document.getElementById('isSelf').checked;
+  const rates = [0,1,2,3,4,5,6].map(i => parseInt(document.getElementById('r'+i).value) || 0);
+
+  if (!subStart) { alert('진도 시작일을 입력하세요'); return; }
+  if (endNo < startNo) { alert('끝 번호가 시작 번호보다 작습니다'); return; }
+
+  let subEnd;
+  if (document.getElementById('manualEnd').checked && document.getElementById('subEnd').value) {
+    subEnd = document.getElementById('subEnd').value;
+  } else {
+    // Auto-calculate end date based on total items and daily rates
+    const totalItems = endNo - startNo + 1;
+    const totalWeight = rates.reduce((a,b) => a+b, 0);
+    if (totalWeight === 0) { alert('최소 한 요일 이상의 비중을 설정하세요'); return; }
+    const daysNeeded = Math.ceil(totalItems / (totalWeight / 7));
+    const end = new Date(subStart + 'T00:00:00');
+    let count = 0;
+    while (count < totalItems) {
+      count += rates[end.getDay()] || 0;
+      if (count < totalItems) end.setDate(end.getDate() + 1);
+    }
+    subEnd = fmt(end);
+  }
+
+  const subject = { id: Date.now(), name, startNo, endNo, unit, rates, subStart, subEnd, isSelf };
+  window.subjects.push(subject);
+  document.getElementById('subjectName').value = '';
+  document.getElementById('subjectName').focus();
+  renderSubjectList();
+  renderCalendar();
+  showToast(`"${name}" 추가됨`);
+};
+
+function renderSubjectList() {
+  const list = document.getElementById('subjectList');
+  const UNIT_OPTS = ['강','p','회'];
+  const DAY_LBLS = ['일','월','화','수','목','금','토'];
+  list.innerHTML = window.subjects.map((s, i) => `
+    <div class="subject-item" style="border-color:${COLORS[i % COLORS.length]};flex-direction:column;align-items:stretch">
+      <div style="display:flex;align-items:center">
+        <div style="flex:1">
+          <div class="subject-item-name">${s.name}</div>
+          <div class="subject-item-info">${s.startNo}~${s.endNo}${s.unit} | ${s.subStart} ~ ${s.subEnd}</div>
+        </div>
+        <button class="subject-item-edit" title="수정" onclick="toggleEdit(${i})">✏️</button>
+        <button class="subject-item-del" title="삭제" onclick="removeSubject(${i})">✕</button>
+      </div>
+      <div class="subject-edit-form" id="ef-${i}" style="display:none">
+        <label>과목명</label>
+        <input id="en-${i}" value="${s.name}" placeholder="과목/교재명" />
+        <div class="row3">
+          <div><label>시작</label><input type="number" id="es-${i}" value="${s.startNo}" min="1" /></div>
+          <div><label>끝</label><input type="number" id="ee-${i}" value="${s.endNo}" min="1" /></div>
+          <div><label>단위</label>
+            <select id="eu-${i}">
+              ${UNIT_OPTS.map(u => `<option${s.unit===u?' selected':''}>${u}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div><label>진도 시작일</label><input type="date" id="ess-${i}" value="${s.subStart}" /></div>
+          <div><label>진도 종료일</label><input type="date" id="ese-${i}" value="${s.subEnd}" /></div>
+        </div>
+        <label>요일별 비중 (0~5)</label>
+        <div class="edit-day-grid">
+          ${DAY_LBLS.map((dl, d) => `
+            <div class="edit-day-cell${s.rates[d] > 0 ? ' active' : ''}">
+              <div class="dlbl" onclick="toggleDayCell(this.parentElement)">${dl}</div>
+              <input type="number" id="er${d}-${i}" value="${s.rates[d]}" min="0" max="5"${s.rates[d] > 0 ? '' : ' disabled'} />
+            </div>`).join('')}
+        </div>
+        <div class="edit-btns">
+          <button class="edit-save-btn" onclick="saveEdit(${i})">저장</button>
+          <button class="edit-cancel-btn" onclick="toggleEdit(${i})">취소</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+window.toggleEdit = function(i) {
+  const ef = document.getElementById('ef-' + i);
+  ef.style.display = ef.style.display === 'none' ? 'block' : 'none';
+};
+
+window.saveEdit = function(i) {
+  const s = window.subjects[i];
+  s.name    = document.getElementById('en-'+i).value.trim() || s.name;
+  s.startNo = parseInt(document.getElementById('es-'+i).value) || s.startNo;
+  s.endNo   = parseInt(document.getElementById('ee-'+i).value) || s.endNo;
+  s.unit    = document.getElementById('eu-'+i).value;
+  s.subStart= document.getElementById('ess-'+i).value || s.subStart;
+  s.subEnd  = document.getElementById('ese-'+i).value || s.subEnd;
+  s.rates   = [0,1,2,3,4,5,6].map(d => parseInt(document.getElementById(`er${d}-${i}`).value) || 0);
+  renderSubjectList();
+  renderCalendar();
+  showToast(`"${s.name}" 수정됨`);
+};
+
+window.removeSubject = function(i) {
+  if (!confirm(`"${window.subjects[i].name}"을(를) 삭제하시겠습니까?`)) return;
+  window.subjects.splice(i, 1);
+  renderSubjectList();
+  renderCalendar();
+};
+
+// ===== ALGORITHM: items for a given date =====
+window.getItemsForDate = function(subject, dateStr) {
+  const target = new Date(dateStr + 'T00:00:00');
+  const start = new Date(subject.subStart + 'T00:00:00');
+  const end = new Date(subject.subEnd + 'T00:00:00');
+  if (target < start || target > end) return null;
+  const rate = subject.rates[target.getDay()] || 0;
+  if (!rate) return null;
+  const total = subject.endNo - subject.startNo + 1;
+  let totalW = 0;
+  let runW = 0;
+  const d1 = new Date(start);
+  while (d1 <= end) { totalW += subject.rates[d1.getDay()] || 0; d1.setDate(d1.getDate()+1); }
+  if (!totalW) return null;
+  const d2 = new Date(start);
+  while (d2 < target) { runW += subject.rates[d2.getDay()] || 0; d2.setDate(d2.getDate()+1); }
+  const fromOff = Math.round(runW / totalW * total);
+  const toOff = Math.round((runW + rate) / totalW * total) - 1;
+  const from = subject.startNo + fromOff;
+  const to = Math.min(subject.startNo + toOff, subject.endNo);
+  if (from > subject.endNo) return null;
+  return { from, to: Math.max(from, to), unit: subject.unit };
+};
+
+// ===== RENDER CALENDAR (다중 월 지원) =====
+function renderCalendar() {
+  const startDate = document.getElementById('startDate').value;
+  const examDate  = document.getElementById('examDate').value;
+  const seat = document.getElementById('seat').value;
+  const name = document.getElementById('name').value;
+
+  if (!startDate || !examDate) return;
+
+  const start = new Date(startDate + 'T00:00:00');
+  const exam  = new Date(examDate  + 'T00:00:00');
+  const totalDays = Math.ceil((exam - start) / 86400000);
+
+  // 시작월 ~ 시험월 목록 생성
+  const months = [];
+  const cur = new Date(start.getFullYear(), start.getMonth(), 1);
+  const examMonthEnd = new Date(exam.getFullYear(), exam.getMonth(), 1);
+  while (cur <= examMonthEnd) {
+    months.push({ year: cur.getFullYear(), month: cur.getMonth() });
+    cur.setMonth(cur.getMonth() + 1);
+  }
+
+  // 전체 회독 단계 계산
+  let phases = [];
+  if (totalDays >= 42) phases = [
+    { label: '1회독: 개념기본', days: 21,                        color: '#1a237e' },
+    { label: '2회독: 문제풀이', days: 14,                        color: '#0d47a1' },
+    { label: '3회독: 심화오답', days: totalDays - 21 - 14 - 1,   color: '#283593' },
+    { label: '최종: 시험전날',  days: 1,                         color: '#b71c1c' }
+  ];
+  else if (totalDays >= 28) phases = [
+    { label: '1회독: 개념기본', days: 21,                color: '#1a237e' },
+    { label: '2회독: 문제풀이', days: totalDays - 21 - 1, color: '#0d47a1' },
+    { label: '최종: 시험전날',  days: 1,                 color: '#b71c1c' }
+  ];
+  else phases = [{ label: '집중 학습', days: totalDays, color: '#1a237e' }];
+
+  const DAYS = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+
+  const wrap = document.getElementById('calendarWrap');
+  wrap.innerHTML = months.map(({ year, month }, mi) => {
+    const isFirst = mi === 0;
+    const monthStart = new Date(year, month, 1);
+    const monthEnd   = new Date(year, month + 1, 0);
+
+    // 이 달에 해당하는 회독 단계 바 (겹치는 부분만)
+    let phaseOffset = 0;
+    const monthBars = [];
+    phases.forEach(p => {
+      const phStart = new Date(start); phStart.setDate(phStart.getDate() + phaseOffset);
+      const phEnd   = new Date(start); phEnd.setDate(phEnd.getDate() + phaseOffset + p.days - 1);
+      const oStart  = new Date(Math.max(phStart.getTime(), monthStart.getTime()));
+      const oEnd    = new Date(Math.min(phEnd.getTime(),   monthEnd.getTime()));
+      if (oStart <= oEnd) {
+        monthBars.push({ ...p, days: Math.round((oEnd - oStart) / 86400000) + 1 });
+      }
+      phaseOffset += p.days;
+    });
+    const barTotal = monthBars.reduce((a, b) => a + b.days, 0);
+    const phaseBarsHtml = monthBars.map(p => {
+      const pct = Math.max(4, p.days / barTotal * 100);
+      return `<div class="phase-bar" style="width:${pct}%;background:${p.color}">${p.label}</div>`;
+    }).join('');
+
+    // 날짜 셀 생성
+    const firstDay = new Date(year, month, 1);
+    const lastDay  = new Date(year, month + 1, 0);
+    let cells = [];
+    for (let i = 0; i < firstDay.getDay(); i++) {
+      cells.push({ d: new Date(year, month, 1 - (firstDay.getDay() - i)), other: true });
+    }
+    for (let day = 1; day <= lastDay.getDate(); day++) {
+      cells.push({ d: new Date(year, month, day), other: false });
+    }
+    while (cells.length % 7) {
+      const last = cells[cells.length-1].d;
+      const next = new Date(last); next.setDate(next.getDate() + 1);
+      cells.push({ d: next, other: true });
+    }
+
+    const dowHtml = DAYS.map((d, i) =>
+      `<div class="cal-dow"${i===0?' style="color:#ef9a9a"':i===6?' style="color:#90caf9"':''}>${d}</div>`
+    ).join('');
+
+    const cellsHtml = cells.map(({ d, other }) => {
+      const dateStr = fmt(d);
+      const ddayN = Math.ceil((exam - d) / 86400000);
+      const ddayTxt = ddayN > 0 ? `D-${ddayN}` : ddayN === 0 ? 'D-Day' : '';
+      const dow = d.getDay();
+      let itemsHtml = '';
+      if (!other && window.subjects.length) {
+        const lines = [];
+        window.subjects.forEach((s, si) => {
+          const it = window.getItemsForDate(s, dateStr);
+          if (it) lines.push(`<div class="cal-item" style="color:${COLORS[si%COLORS.length]}">${s.name}: ${it.from}~${it.to}${it.unit}</div>`);
+        });
+        if (lines.length) itemsHtml = `<div class="cal-items">${lines.join('')}</div>`;
+      }
+      return `<div class="cal-cell${other?' other-month':''}">
+        <span class="cal-date${dow===0?' sun':dow===6?' sat':''}">${d.getDate()}</span>
+        ${ddayTxt&&!other?`<span class="cal-dday">${ddayTxt}</span>`:''}
+        ${itemsHtml}
+      </div>`;
+    }).join('');
+
+    return `<div class="cal-page${isFirst ? '' : ' cal-page-break'}">
+      <div class="cal-header">
+        <div>
+          <div class="cal-title">EDEN_MAP ${year}년 ${month+1}월 내신대비 플래너</div>
+          <div class="cal-subtitle">이든관리형학습센터</div>
+        </div>
+        <div class="cal-meta">
+          시험일: <span>${examDate}</span>
+          &nbsp; 좌석: <span style="background:#555">${seat||'--'}</span>
+          &nbsp; 성명: <span style="background:#555">${name||'__________'}</span>
+        </div>
+      </div>
+      <div class="phase-bar-wrap">${phaseBarsHtml}</div>
+      <div class="cal-grid">${dowHtml}${cellsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+// Auto-render on input changes
+['startDate','examDate','seat','name'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderCalendar);
+});
+
+// ===== SAVE TO FIREBASE =====
+window.savePlan = async function() {
+  const adminId = document.getElementById('adminId').value.trim();
+  const studentDocId = document.getElementById('studentDocId').value.trim();
+
+  if (!adminId) { alert('관리 ID를 입력하세요'); return; }
+  if (!studentDocId) { alert('학생 ID를 입력하세요'); return; }
+  if (!window.subjects.length) { alert('과목을 먼저 추가하세요'); return; }
+
+  const config = {
+    adminId,
+    startDate: document.getElementById('startDate').value,
+    examDate: document.getElementById('examDate').value,
+    seat: document.getElementById('seat').value,
+    name: document.getElementById('name').value,
+    createdAt: new Date().toISOString()
+  };
+
+  try {
+    await setDoc(doc(db, 'EDEN_MAP_EXAM', studentDocId), {
+      config,
+      subjects: window.subjects,
+      checkIns: {}
+    }, { merge: true });
+
+    const studentUrl = `${location.origin}${location.pathname.replace('index.html','').replace(/\/$/, '')}/student.html?id=${encodeURIComponent(studentDocId)}`;
+    document.getElementById('shareUrl').textContent = studentUrl;
+    document.getElementById('shareAnchor').href = studentUrl;
+    document.getElementById('shareBox').style.display = 'block';
+    showToast('저장 완료! 학생 링크를 공유하세요');
+  } catch (e) {
+    console.error(e);
+    alert('저장 실패: ' + e.message);
+  }
+};
+
+window.copyUrl = function() {
+  navigator.clipboard.writeText(document.getElementById('shareUrl').textContent);
+  showToast('링크 복사됨!');
+};
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+renderCalendar();
+</script>
+</body>
+</html>
